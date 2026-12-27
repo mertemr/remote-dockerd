@@ -1,0 +1,147 @@
+#!/bin/sh
+# inspect - describe this machine for the remote-dockerd setup. Read-only.
+#
+#   sh bin/inspect                                       this machine
+#   ssh -o BatchMode=yes HOST sh -s < bin/inspect        the desktop, without installing anything
+#
+# It uses no sudo, changes no files and starts no services. It does not read private keys, .env
+# files or tokens. It prints no addresses, host names, SSH aliases, key names or user names, because
+# the output usually goes to an AI provider. Docker context names are shown.
+#
+# Output is one "key: value" per line. "unknown" means it could not be read without root.
+
+say() { printf '%s: %s\n' "$1" "${2:-none}"; }
+has() { command -v "$1" >/dev/null 2>&1; }
+yesno() { if "$@" >/dev/null 2>&1; then echo yes; else echo no; fi; }
+line() { tr '\n' ' ' | sed 's/  */ /g; s/ $//'; }
+section() { printf '\n[%s]\n' "$1"; }
+
+# unit <name>: systemd state as "active/enabled", or "not installed".
+unit() {
+    has systemctl || { echo "unknown (no systemd)"; return; }
+    enabled=$(systemctl is-enabled "$1" 2>/dev/null)
+    case $enabled in "" | not-found) echo "not installed"; return ;; esac
+    echo "$(systemctl is-active "$1" 2>/dev/null)/$enabled"
+}
+user_unit() {
+    has systemctl || { echo "unknown (no systemd)"; return; }
+    state=$(systemctl --user is-active "$1" 2>/dev/null)
+    echo "${state:-unknown}"
+}
+
+os=$(uname -s)
+
+section machine
+say os "$os $(uname -r) $(uname -m)"
+# shellcheck disable=SC1091
+[ -r /etc/os-release ] && say distribution "$(. /etc/os-release && echo "$PRETTY_NAME (id=$ID like=${ID_LIKE:-none})")"
+if [ -r /proc/meminfo ]; then
+    awk '/^(MemTotal|MemAvailable|SwapTotal|SwapFree):/ { printf "%s_mb: %d\n", $1, $2 / 1024 }' /proc/meminfo |
+        sed 's/:_mb/_mb/'
+elif [ "$os" = Darwin ]; then
+    say MemTotal_mb "$(($(sysctl -n hw.memsize) / 1048576))"
+fi
+say cpu_threads "$(getconf _NPROCESSORS_ONLN 2>/dev/null)"
+# df needs -P so that a long device name does not wrap the line.
+say home_free_gb "$(df -Pk "$HOME" 2>/dev/null | awk 'NR == 2 { printf "%d", $4 / 1048576 }')"
+[ -r /proc/swaps ] && say zram_swap "$(yesno grep -q zram /proc/swaps)"
+[ -r /proc/sys/vm/swappiness ] && say swappiness "$(cat /proc/sys/vm/swappiness)"
+battery=no
+for supply in /sys/class/power_supply/BAT*; do [ -e "$supply" ] && battery=yes; done
+[ "$os" = Linux ] && say battery "$battery"
+say login_shell "${SHELL:-unknown}"
+say admin_group "$(id -nG | tr ' ' '\n' | grep -xE 'sudo|wheel|admin' | line)"
+say sudo_installed "$(yesno has sudo)"
+say package_manager "$(for pm in pacman apt-get dnf zypper apk brew nix-env; do has "$pm" && echo "$pm"; done | line)"
+
+section docker
+if has docker; then
+    say client "$(docker --version 2>/dev/null)"
+    say compose "$(docker compose version --short 2>/dev/null)"
+    say buildx "$(docker buildx version 2>/dev/null | awk '{ print $2 }')"
+    say active_context "$(docker context show 2>/dev/null)"
+    say contexts "$(docker context ls --format '{{.Name}}={{.DockerEndpoint}}' 2>/dev/null |
+        sed -E "s#=(ssh|tcp|https?)://[^/]*#=\1://HOST#; s#$HOME#~#" | line)"
+else
+    say client "not installed"
+fi
+say DOCKER_HOST "$(if [ -n "${DOCKER_HOST:-}" ]; then echo "set, overrides the context"; else echo "not set"; fi)"
+say docker_service "$(unit docker.service)"
+say docker_socket "$(unit docker.socket)"
+say rootless_docker_service "$(user_unit docker.service)"
+say in_docker_group "$(yesno sh -c 'id -nG | tr " " "\n" | grep -qx docker')"
+# Connecting to an idle socket would make systemd start the daemon, so ask only a running one.
+if has docker && has systemctl && systemctl is-active -q docker.service 2>/dev/null; then
+    say local_server "$(docker -H unix:///var/run/docker.sock version --format '{{.Server.Version}}' 2>/dev/null || echo "running, no access")"
+    say local_containers_running "$(docker -H unix:///var/run/docker.sock ps -q 2>/dev/null | wc -l | tr -d ' ')"
+    say local_volumes "$(docker -H unix:///var/run/docker.sock volume ls -q 2>/dev/null | wc -l | tr -d ' ')"
+fi
+
+section podman
+say podman "$(if has podman; then podman --version 2>/dev/null; else echo "not installed"; fi)"
+has podman && say podman_socket "$(user_unit podman.socket)"
+say subuid_entry "$(yesno grep -q "^$(id -un):" /etc/subuid)"
+say uid "$(id -u)"
+
+section ssh_client
+say version "$(if has ssh; then ssh -V 2>&1; else echo "not installed"; fi)"
+say public_keys "$(for key in "$HOME"/.ssh/*.pub; do [ -e "$key" ] && echo x; done | wc -l | tr -d ' ')"
+say default_ed25519_key "$(yesno test -e "$HOME/.ssh/id_ed25519.pub")"
+if [ -r "$HOME/.ssh/config" ]; then
+    say host_blocks "$(grep -ciE '^[[:space:]]*host[[:space:]=]' "$HOME/.ssh/config")"
+    say has_desktop_alias "$(yesno grep -qiE '^[[:space:]]*host[[:space:]=](.*[[:space:]])?desktop([[:space:]]|$)' "$HOME/.ssh/config")"
+    say includes_other_files "$(yesno grep -qi '^[[:space:]]*include' "$HOME/.ssh/config")"
+    say uses_control_master "$(yesno grep -qiE '^[[:space:]]*controlmaster[[:space:]=]+(auto|yes)' "$HOME/.ssh/config")"
+else
+    say host_blocks "no ~/.ssh/config"
+fi
+say socket_directory "$(if [ -d "$HOME/.ssh/cm" ]; then echo exists; else echo missing; fi)"
+say authorized_keys "$(grep -cE '^[^#]' "$HOME/.ssh/authorized_keys" 2>/dev/null || true)"
+
+section ssh_server
+say sshd "$(unit sshd.service)"
+say ssh "$(unit ssh.service)"
+say ssh_socket "$(unit ssh.socket)"
+# sshd keeps the first value it finds. This order matches a main file that starts with the usual
+# Include line. Only "sshd -T", which needs root, is authoritative.
+sshd_value() {
+    for file in /etc/ssh/sshd_config.d/*.conf /etc/ssh/sshd_config; do
+        [ -e "$file" ] || continue
+        [ -r "$file" ] || { echo "unknown (needs root)"; return; }
+        value=$(awk -v key="$1" 'tolower($1) == "match" { exit } tolower($1) == key { print $2; exit }' "$file")
+        [ -n "$value" ] && { echo "$value"; return; }
+    done
+    if [ -r /etc/ssh/sshd_config ]; then echo "$2 (default, not set)"; else echo unknown; fi
+}
+say password_login "$(sshd_value passwordauthentication yes)"
+say keyboard_interactive_login "$(sshd_value kbdinteractiveauthentication yes)"
+say root_login "$(sshd_value permitrootlogin prohibit-password)"
+say allow_users "$(sshd_value allowusers no | sed -E "s/^no .*/not set/; /^(not set|unknown)/!s/.*/set/")"
+if has ss; then
+    ports=$(ss -Hltn 2>/dev/null | awk '{ print $4 }')
+    say ssh_port_22 "$(printf '%s\n' "$ports" | grep -E ':22$' | sed -E 's/^(0\.0\.0\.0|\*|\[::\]):22$/all interfaces/; s/^(127\..*|\[::1\]):22$/loopback/; t
+        s/.*/one address/' | sort -u | line)"
+    say docker_tcp_ports "$(printf '%s\n' "$ports" | grep -E ':(2375|2376)$' | sed 's/.*://' | sort -u | line)"
+fi
+
+section firewall
+say ufw "$(unit ufw.service)"
+say firewalld "$(unit firewalld.service)"
+say nftables "$(unit nftables.service)"
+say rules "unknown (needs root)"
+
+section network
+if has tailscale; then
+    say tailscale "$(tailscale status --json 2>/dev/null | sed -n 's/^  "BackendState": "\(.*\)".*/\1/p' | grep . || echo "installed, not running")"
+else
+    say tailscale "not installed"
+fi
+say wireguard_tools "$(yesno has wg)"
+say zerotier "$(yesno has zerotier-cli)"
+say cloudflared "$(yesno has cloudflared)"
+[ -d /sys/class/net ] && say vpn_interfaces "$(for i in /sys/class/net/*; do basename "$i"; done | grep -E '^(tailscale|wg|zt|tun)' | line)"
+
+section tools
+say claude_code "$(yesno has claude)"
+say mcp_desktop_run "$(yesno has mcp-desktop-run)"
+exit 0
