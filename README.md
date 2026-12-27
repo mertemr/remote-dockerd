@@ -29,6 +29,21 @@ Read [pitfalls](docs/pitfalls.md) before moving a project over.
 **Security in one sentence:** with a normal Docker installation, the laptop's SSH key is equivalent to root on the desktop.
 See [securing the desktop](docs/securing-the-desktop.md), or use a [rootless engine](docs/engines.md).
 
+## Set it up with an AI agent
+
+Paste this into any AI agent that can run commands on your **laptop**:
+
+```text
+Set up remote-dockerd on my machines. Read https://raw.githubusercontent.com/mertemr/remote-dockerd/main/INSTALL.md and follow it. First inspect both machines read-only, then show me what you found, what is missing and what you recommend. Ask me before changing anything.
+```
+
+Or start one from the terminal by putting the text in quotes, for example `claude "Set up remote-dockerd ..."` or `codex "..."`.
+
+The agent checks RAM, disk, Docker, SSH, firewall and network on both machines, tells you whether the setup is worth it, and asks about
+whatever is missing. [INSTALL.md](INSTALL.md) tells it to change nothing until you approve a plan. That is an instruction, not a
+technical barrier, so keep your agent's own permission prompts on. The inspection output goes to your AI provider;
+[bin/inspect](bin/inspect) leaves out addresses, user names and host names.
+
 ## Choose your setup
 
 The parts are independent. The first option in each row is the original setup and the one the quick start uses.
@@ -44,7 +59,7 @@ private network.
 
 ## Quick start
 
-Get the files on both machines:
+To do it by hand, get the files on both machines:
 
 ```bash
 git clone https://github.com/mertemr/remote-dockerd.git
@@ -95,6 +110,8 @@ To go back to a local daemon, run `docker context use default` and start the loc
 | [docs/pitfalls.md](docs/pitfalls.md) | both | What behaves differently with a remote daemon |
 | [examples/laptop/](examples/laptop/) | laptop | SSH config, access variants, WireGuard, zram, cleanup timer |
 | [examples/desktop/](examples/desktop/) | desktop | sshd drop-in, `daemon.json`, WireGuard, nftables |
+| [INSTALL.md](INSTALL.md) | both | Setup instructions for AI agents |
+| [bin/inspect](bin/inspect) | both | Read-only report about a machine |
 | [bin/mcp-desktop-run](bin/mcp-desktop-run) | desktop | Runs an MCP server with only its own secrets |
 | [bin/cache-cleanup](bin/cache-cleanup) | laptop | Trims large developer caches; dry run by default |
 | [skills/create-desktop-mcp/](skills/create-desktop-mcp/SKILL.md) | laptop | Claude Code skill that adds MCP servers this way |
