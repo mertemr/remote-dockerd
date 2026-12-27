@@ -1,0 +1,10 @@
+# Laptop: ~/.config/systemd/user/cache-cleanup.timer
+[Unit]
+Description=Run cache-cleanup weekly
+
+[Timer]
+OnCalendar=weekly
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,19 @@
+# Laptop: append to ~/.ssh/config, then replace the YOUR-* placeholders.
+# Create the socket directory first:  mkdir -p -m 700 ~/.ssh/cm
+
+Host desktop
+    # MagicDNS name or Tailscale IP of the desktop (`tailscale status` shows both).
+    HostName YOUR-DESKTOP.YOUR-TAILNET.ts.net
+    User YOUR-USER
+    IdentityFile ~/.ssh/id_ed25519
+    IdentitiesOnly yes
+    ForwardAgent no
+
+    # Reuse one connection, so each docker command skips the SSH handshake.
+    ControlMaster auto
+    ControlPath ~/.ssh/cm/%C
+    ControlPersist 10m
+
+    # Notice a dead link (suspend, Wi-Fi change) after about 45 seconds.
+    ServerAliveInterval 15
+    ServerAliveCountMax 3
