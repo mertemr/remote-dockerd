@@ -1,0 +1,17 @@
+#!/usr/sbin/nft -f
+# Desktop: drop new SSH connections that do not arrive on loopback or the private network.
+# Replace tailscale0 with your interface: wg0 for WireGuard, zt... for ZeroTier.
+#
+# The table is separate, so it works next to other rules: a drop here is final even if
+# another table accepts the packet. Loading the file again replaces only this table.
+
+table inet remote_dockerd
+delete table inet remote_dockerd
+
+table inet remote_dockerd {
+    chain input {
+        type filter hook input priority filter; policy accept;
+        ct state established,related accept
+        tcp dport 22 iifname != { "lo", "tailscale0" } counter drop
+    }
+}

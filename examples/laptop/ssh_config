@@ -2,8 +2,9 @@
 # Create the socket directory first:  mkdir -p -m 700 ~/.ssh/cm
 
 Host desktop
-    # MagicDNS name or Tailscale IP of the desktop (`tailscale status` shows both).
-    HostName YOUR-DESKTOP.YOUR-TAILNET.ts.net
+    # Name or address of the desktop on your private network. With Tailscale, use the MagicDNS
+    # name or IP that `tailscale status` shows. For other routes see docs/access.md.
+    HostName YOUR-DESKTOP-ADDRESS
     User YOUR-USER
     IdentityFile ~/.ssh/id_ed25519
     IdentitiesOnly yes
