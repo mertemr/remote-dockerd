@@ -13,7 +13,7 @@ Without --delete this is a dry run: it lists the actions and changes nothing.
   --orphans             also remove caches of tools not found in PATH (go, pre-commit, trivy)
                         and yay build directories of packages that are not installed
   --docker-build-cache  also prune build cache older than 7 days ON THE ACTIVE DOCKER CONTEXT,
-                        which in this setup is the desktop, not this machine
+                        which in this setup is the remote, not this machine
   -h, --help            show this help
 
 Limits in GiB (environment variables, whole numbers):

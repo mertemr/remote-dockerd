@@ -2,7 +2,7 @@
 # inspect - describe this machine for the remote-dockerd setup. Read-only.
 #
 #   sh bin/inspect                                       this machine
-#   ssh -o BatchMode=yes HOST sh -s < bin/inspect        the desktop, without installing anything
+#   ssh -o BatchMode=yes HOST sh -s < bin/inspect        the remote, without installing anything
 #
 # It uses no sudo, changes no files and starts no services. It does not read private keys, .env
 # files or tokens. It prints no addresses, host names, SSH aliases, key names or user names, because
@@ -49,6 +49,18 @@ say home_free_gb "$(df -Pk "$HOME" 2>/dev/null | awk 'NR == 2 { printf "%d", $4 
 battery=no
 for supply in /sys/class/power_supply/BAT*; do [ -e "$supply" ] && battery=yes; done
 [ "$os" = Linux ] && say battery "$battery"
+if has systemd-detect-virt; then say virtualization "$(systemd-detect-virt 2>/dev/null)"; fi
+cloud=no
+if [ -r /sys/class/dmi/id/sys_vendor ]; then
+    case $(cat /sys/class/dmi/id/sys_vendor) in
+        "Amazon EC2") cloud=aws ;;
+        Google*) cloud=google ;;
+        DigitalOcean | Hetzner | Vultr | Linode | Akamai | OpenStack* | Scaleway | OVH*) cloud=$(cat /sys/class/dmi/id/sys_vendor) ;;
+        "Microsoft Corporation") cloud="maybe (Azure or Hyper-V)" ;;
+        QEMU) cloud="maybe (virtual machine)" ;;
+    esac
+fi
+[ "$os" = Linux ] && say cloud "$cloud"
 say login_shell "${SHELL:-unknown}"
 say admin_group "$(id -nG | tr ' ' '\n' | grep -xE 'sudo|wheel|admin' | line)"
 say sudo_installed "$(yesno has sudo)"
@@ -77,6 +89,15 @@ if has docker && has systemctl && systemctl is-active -q docker.service 2>/dev/n
     say local_volumes "$(docker -H unix:///var/run/docker.sock volume ls -q 2>/dev/null | wc -l | tr -d ' ')"
 fi
 
+section gpu
+if has nvidia-smi; then
+    say nvidia "$(nvidia-smi --query-gpu=name,memory.total --format=csv,noheader 2>/dev/null | line)"
+    say gpu_container_support "$(yesno has nvidia-ctk)"
+else
+    vendors=$(cat /sys/class/drm/card*/device/vendor 2>/dev/null | sort -u | sed 's/0x10de/nvidia (no driver tools)/; s/0x1002/amd/; s/0x8086/intel/' | line)
+    say graphics "$vendors"
+fi
+
 section podman
 say podman "$(if has podman; then podman --version 2>/dev/null; else echo "not installed"; fi)"
 has podman && say podman_socket "$(user_unit podman.socket)"
@@ -89,7 +110,7 @@ say public_keys "$(for key in "$HOME"/.ssh/*.pub; do [ -e "$key" ] && echo x; do
 say default_ed25519_key "$(yesno test -e "$HOME/.ssh/id_ed25519.pub")"
 if [ -r "$HOME/.ssh/config" ]; then
     say host_blocks "$(grep -ciE '^[[:space:]]*host[[:space:]=]' "$HOME/.ssh/config")"
-    say has_desktop_alias "$(yesno grep -qiE '^[[:space:]]*host[[:space:]=](.*[[:space:]])?desktop([[:space:]]|$)' "$HOME/.ssh/config")"
+    say has_remote_alias "$(yesno grep -qiE '^[[:space:]]*host[[:space:]=](.*[[:space:]])?remote([[:space:]]|$)' "$HOME/.ssh/config")"
     say includes_other_files "$(yesno grep -qi '^[[:space:]]*include' "$HOME/.ssh/config")"
     say uses_control_master "$(yesno grep -qiE '^[[:space:]]*controlmaster[[:space:]=]+(auto|yes)' "$HOME/.ssh/config")"
 else
@@ -143,5 +164,5 @@ say cloudflared "$(yesno has cloudflared)"
 
 section tools
 say claude_code "$(yesno has claude)"
-say mcp_desktop_run "$(yesno has mcp-desktop-run)"
+say mcp_with_env "$(yesno has mcp-with-env)"
 exit 0

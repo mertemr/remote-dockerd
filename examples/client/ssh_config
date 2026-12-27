@@ -1,10 +1,10 @@
-# Laptop: append to ~/.ssh/config, then replace the YOUR-* placeholders.
+# Client: append to ~/.ssh/config, then replace the YOUR-* placeholders.
 # Create the socket directory first:  mkdir -p -m 700 ~/.ssh/cm
 
-Host desktop
-    # Name or address of the desktop on your private network. With Tailscale, use the MagicDNS
+Host remote
+    # Name or address of the remote on your private network. With Tailscale, use the MagicDNS
     # name or IP that `tailscale status` shows. For other routes see docs/access.md.
-    HostName YOUR-DESKTOP-ADDRESS
+    HostName YOUR-REMOTE-ADDRESS
     User YOUR-USER
     IdentityFile ~/.ssh/id_ed25519
     IdentitiesOnly yes
