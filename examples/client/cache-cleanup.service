@@ -1,4 +1,4 @@
-# Laptop: ~/.config/systemd/user/cache-cleanup.service
+# Client: ~/.config/systemd/user/cache-cleanup.service
 # Remove --delete to have the timer only report.
 [Unit]
 Description=Trim oversized developer caches

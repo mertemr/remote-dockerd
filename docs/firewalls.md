@@ -1,7 +1,7 @@
 # Firewalls
 
-Goal: new SSH connections reach the desktop only through the [route you chose](access.md). Use **one** firewall manager. If the
-desktop already has one, keep it.
+Goal: new SSH connections reach the remote only through the [route you chose](access.md). Use **one** firewall manager. If the
+remote already has one, keep it.
 
 - [Before you start](#before-you-start)
 - [ufw](#ufw), [firewalld](#firewalld) or [plain nftables](#plain-nftables)
@@ -15,7 +15,7 @@ The examples use `tailscale0`. Replace it if needed:
 | WireGuard | `wg0` |
 | ZeroTier | starts with `zt`, see `ip link` |
 | LAN only | filter by subnet instead |
-| Cloudflare Tunnel | loopback; close SSH on all other interfaces |
+| Cloudflare Tunnel, AWS Session Manager | loopback; close SSH on all other interfaces |
 
 ## Before you start
 
@@ -23,18 +23,22 @@ A wrong rule can lock you out. With every firewall below:
 
 1. Connect **through the new route**, not the old one, and keep that session open.
 2. Add the new rule first. Remove the old one last.
-3. Test each step from the laptop with `ssh -S none desktop true`. Without `-S none`, ssh may reuse an open
+3. Test each step from the client with `ssh -S none remote true`. Without `-S none`, ssh may reuse an open
    connection and prove nothing.
-4. At the end, check from the LAN that the desktop's LAN address no longer answers on port 22.
+4. At the end, check from the LAN that the remote's LAN address no longer answers on port 22.
 
 WireGuard also needs its own port open on the outside interface: UDP 51820.
+
+**On a cloud machine there are two firewalls:** the provider's (a *security group* on AWS) and the one inside the machine. Both must allow a
+connection. The provider's also covers published container ports, which makes it the more useful one here. Remove its rule
+for port 22 last, after the new route works. See [cloud](cloud.md#network).
 
 ## ufw
 
 ```bash
 sudo ufw status verbose        # the default for incoming should be deny
 sudo ufw allow in on tailscale0 to any port 22 proto tcp
-# test from the laptop, then:
+# test from the client, then:
 sudo ufw status numbered
 sudo ufw delete allow 22/tcp   # or: sudo ufw delete <number>, if the rule is written differently
 ```
@@ -60,7 +64,7 @@ sudo firewall-cmd --permanent --zone=remote-dockerd --add-interface=tailscale0
 sudo firewall-cmd --reload
 ```
 
-Test from the laptop. Then remove SSH from the zone of the LAN interface, often `public`, **without** `--permanent`:
+Test from the client. Then remove SSH from the zone of the LAN interface, often `public`, **without** `--permanent`:
 
 ```bash
 sudo firewall-cmd --zone=public --remove-service=ssh
@@ -82,13 +86,13 @@ For WireGuard: `sudo firewall-cmd --permanent --zone=public --add-port=51820/udp
 
 ## Plain nftables
 
-[examples/desktop/nftables-ssh.nft](../examples/desktop/nftables-ssh.nft) adds one small table that drops new SSH connections from
+[examples/remote/nftables-ssh.nft](../examples/remote/nftables-ssh.nft) adds one small table that drops new SSH connections from
 all interfaces except loopback and the private one. It leaves other rules alone.
 
 ```bash
 sudo nft --check --file nftables-ssh.nft
 sudo nft --file nftables-ssh.nft
-# test from the laptop; to undo:
+# test from the client; to undo:
 sudo nft delete table inet remote_dockerd
 ```
 
@@ -105,15 +109,15 @@ A firewall rule for SSH says nothing about containers. How `-p 8080:80` meets th
 | Rootful Docker + ufw | **No.** The traffic is [diverted before ufw's rules](https://docs.docker.com/engine/network/packet-filtering-firewalls/#docker-and-ufw) |
 | Rootful Docker or Podman + firewalld | **No**, by default. [`StrictForwardPorts=yes`](https://firewalld.org/2024/11/strict-forward-ports) in `/etc/firewalld/firewalld.conf` blocks it |
 | Rootful Docker + the nftables example | **No.** The example filters only SSH |
-| Rootless Docker or Podman | It should: an ordinary process on the desktop holds the port. Check yours from another machine |
+| Rootless Docker or Podman | It should: an ordinary process on the remote holds the port. Check yours from another machine |
 
 With `StrictForwardPorts=yes` you must open every published port in firewalld yourself.
 
 The approach that works with all of them is not to publish on outside addresses at all:
 
-- Use `-p 127.0.0.1:8080:80` and an [SSH tunnel](pitfalls.md#published-ports-open-on-the-desktop).
+- Use `-p 127.0.0.1:8080:80` and an [SSH tunnel](pitfalls.md#published-ports-open-on-the-remote).
 - *Recommended:* make loopback the default. For rootful Docker, merge
-  [examples/desktop/daemon.json](../examples/desktop/daemon.json) into `/etc/docker/daemon.json`, run
+  [examples/remote/daemon.json](../examples/remote/daemon.json) into `/etc/docker/daemon.json`, run
   `sudo dockerd --validate --config-file /etc/docker/daemon.json`, then restart Docker, which can interrupt running containers.
   `default-network-opts` applies to networks created afterwards. For Podman, see [rootless ports](engines.md#rootless-ports).
 

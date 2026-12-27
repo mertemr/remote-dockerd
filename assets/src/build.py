@@ -79,8 +79,8 @@ def title(x, y, size):
 SOCIAL = (1280, 640, "".join([
     f'<rect width="1280" height="640" fill="#fff"/><rect x="800" width="480" height="640" fill="{MINT}"/>',
     title(64, 138, 92),
-    text(68, 194, 31, "Docker commands on a weak laptop."),
-    text(68, 236, 31, "The daemon on your own desktop, over SSH."),
+    text(68, 194, 31, "Docker commands on this machine."),
+    text(68, 236, 31, "Containers on another one, over SSH."),
     cable("M424 556H870"),
     text(500, 532, 25, "one SSH connection", 600),
     laptop(68, 344, 1.0),
@@ -90,8 +90,8 @@ SOCIAL = (1280, 640, "".join([
 BANNER = (1280, 420, "".join([
     f'<rect width="1280" height="420" fill="#fff"/><rect x="900" width="380" height="420" fill="{MINT}"/>',
     title(48, 164, 72),
-    text(51, 212, 24, "Docker commands on a weak laptop."),
-    text(51, 246, 24, "The daemon on your own desktop, over SSH."),
+    text(51, 212, 24, "Docker commands on this machine."),
+    text(51, 246, 24, "Containers on another one, over SSH."),
     cable("M895 366H980"),
     laptop(610, 194, 0.84),
     tower(962, 44, 0.78),

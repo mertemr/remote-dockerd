@@ -1,4 +1,4 @@
-# Laptop: ~/.config/systemd/user/cache-cleanup.timer
+# Client: ~/.config/systemd/user/cache-cleanup.timer
 [Unit]
 Description=Run cache-cleanup weekly
 
