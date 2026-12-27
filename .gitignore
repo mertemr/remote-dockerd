@@ -1,0 +1,6 @@
+# Secrets never belong in this repository.
+*.env
+.env*
+id_*
+*.pem
+*.key
