@@ -2,14 +2,12 @@
 
 ![A laptop running docker ps, connected by one SSH connection to a desktop full of containers](assets/banner.png)
 
-[Türkçe](README.tr.md)
-
 Use Docker from a weak laptop without running Docker on it. The laptop keeps only the `docker` command.
-A desktop you own runs the daemon, the builds and the containers, and the two talk over SSH through Tailscale.
+A desktop you own runs the daemon, the builds and the containers, and the two talk over SSH.
 
-This repository documents a setup in daily use: a laptop with 7 GB of RAM and a Linux desktop. It contains the
-configuration, two small scripts and the mistakes to avoid. Parts marked *recommended* go beyond that
-setup and are not proven by it.
+It started from a setup in daily use: a laptop with 7 GB of RAM, a Linux desktop, rootful Docker and Tailscale. The guides also
+cover [other engines, networks and firewalls](#choose-your-setup). Each guide says what was tested and what comes from
+documentation only.
 
 ```text
  LAPTOP (no daemon)                                DESKTOP
@@ -19,7 +17,7 @@ setup and are not proven by it.
 │                          │   one shared SSH    │  │    └─ dockerd (unix socket)  │
 │ MCP client               ├─────────────────────┤  │         └─ builds, containers│
 │   ssh -T desktop ...     │   connection over   │  └─ mcp-desktop-run <name>      │
-│                          │   Tailscale         │       └─ MCP server + secrets   │
+│                          │   a private network │       └─ MCP server + secrets   │
 │ zram, cache-cleanup      │                     │                                 │
 └──────────────────────────┘                     │ No Docker TCP port (2375/2376)  │
                                                  └─────────────────────────────────┘
@@ -29,7 +27,20 @@ setup and are not proven by it.
 Read [pitfalls](docs/pitfalls.md) before moving a project over.
 
 **Security in one sentence:** with a normal Docker installation, the laptop's SSH key is equivalent to root on the desktop.
-See [security](docs/securing-the-desktop.md).
+See [securing the desktop](docs/securing-the-desktop.md), or use a [rootless engine](docs/engines.md).
+
+## Choose your setup
+
+The parts are independent. The first option in each row is the original setup and the one the quick start uses.
+
+| Part | Options | Guide |
+| --- | --- | --- |
+| Container engine | rootful Docker, rootless Docker, rootless Podman | [engines](docs/engines.md) |
+| Route to the desktop | Tailscale, Headscale, WireGuard, ZeroTier, Cloudflare Tunnel, jump host, LAN only | [access](docs/access.md) |
+| Firewall on the desktop | ufw, firewalld, plain nftables | [firewalls](docs/firewalls.md) |
+
+Safest combination: a rootless engine under its own account, key-only SSH, and a firewall that accepts SSH only from the
+private network.
 
 ## Quick start
 
@@ -40,8 +51,8 @@ git clone https://github.com/mertemr/remote-dockerd.git
 ```
 
 You need Docker on the desktop, the Docker CLI on the laptop (with the Compose and Buildx plugins if you use them),
-and [Tailscale](https://tailscale.com/kb/1017/install) on both. The desktop user must be able to run `docker ps`
-without sudo.
+and [Tailscale](https://tailscale.com/kb/1017/install) or [another route](docs/access.md) between them. The desktop user must be
+able to run `docker ps` without sudo. For rootless Docker or Podman, do step 1 and then follow [engines](docs/engines.md).
 
 1. **Laptop: SSH.** Create a key if you have none, and give it a passphrase. Then add
    [examples/laptop/ssh_config](examples/laptop/ssh_config) to `~/.ssh/config` and replace the placeholders.
@@ -69,7 +80,7 @@ without sudo.
    ```
 
 4. **Desktop: secure it** *(recommended)*. Follow [docs/securing-the-desktop.md](docs/securing-the-desktop.md) in order: key-only SSH, SSH only
-   through Tailscale, and container ports on loopback. It includes the steps that keep you from locking yourself out.
+   through the private network, and container ports on loopback. It includes the steps that keep you from locking yourself out.
 
 To go back to a local daemon, run `docker context use default` and start the local service.
 
@@ -77,10 +88,13 @@ To go back to a local daemon, run `docker context use default` and start the loc
 
 | Path | Machine | Purpose |
 | --- | --- | --- |
-| [docs/securing-the-desktop.md](docs/securing-the-desktop.md) | both | Threat model, sshd, ufw, grants, rootless Docker |
+| [docs/securing-the-desktop.md](docs/securing-the-desktop.md) | both | Threat model, key-only sshd, restricted keys |
+| [docs/engines.md](docs/engines.md) | both | Rootful Docker, rootless Docker, rootless Podman |
+| [docs/access.md](docs/access.md) | both | Tailscale and its alternatives |
+| [docs/firewalls.md](docs/firewalls.md) | desktop | ufw, firewalld, nftables, published ports |
 | [docs/pitfalls.md](docs/pitfalls.md) | both | What behaves differently with a remote daemon |
-| [examples/laptop/](examples/laptop/) | laptop | SSH config, zram, swappiness, cleanup timer |
-| [examples/desktop/](examples/desktop/) | desktop | sshd drop-in, `daemon.json` with loopback ports |
+| [examples/laptop/](examples/laptop/) | laptop | SSH config, access variants, WireGuard, zram, cleanup timer |
+| [examples/desktop/](examples/desktop/) | desktop | sshd drop-in, `daemon.json`, WireGuard, nftables |
 | [bin/mcp-desktop-run](bin/mcp-desktop-run) | desktop | Runs an MCP server with only its own secrets |
 | [bin/cache-cleanup](bin/cache-cleanup) | laptop | Trims large developer caches; dry run by default |
 | [skills/create-desktop-mcp/](skills/create-desktop-mcp/SKILL.md) | laptop | Claude Code skill that adds MCP servers this way |
