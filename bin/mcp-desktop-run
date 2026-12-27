@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# mcp-desktop-run <name> -- <command> [args...]
+#
+# Install on the DESKTOP. Runs an MCP server there with only that server's secrets.
+# The laptop starts it over ssh:   ssh -T desktop mcp-desktop-run <name> -- <command...>
+#
+# Secrets live on the desktop in ~/.config/mcp-desktop/<name>.env, mode 600. The file is
+# sourced by bash, so it is code: quote values that contain spaces, $, ; or quotes.
+set -euo pipefail
+
+if [ "$#" -lt 3 ] || [ "$2" != "--" ]; then
+    echo "usage: mcp-desktop-run <name> -- <command> [args...]" >&2
+    exit 64
+fi
+
+name=$1
+shift 2
+
+case $name in
+    *[!A-Za-z0-9_-]* | "")
+        echo "mcp-desktop-run: invalid name '$name'" >&2
+        exit 64
+        ;;
+esac
+
+# stdout belongs to the MCP protocol, so every message here goes to stderr.
+envfile="$HOME/.config/mcp-desktop/$name.env"
+if [ -f "$envfile" ]; then
+    mode=$(stat -c %a "$envfile")
+    if [ "${mode: -2}" != "00" ]; then
+        echo "mcp-desktop-run: $envfile has mode $mode, expected 600" >&2
+        exit 77
+    fi
+    set -a
+    # shellcheck disable=SC1090
+    . "$envfile" >&2
+    set +a
+else
+    echo "mcp-desktop-run: no $envfile, starting '$name' without secrets" >&2
+fi
+
+exec "$@"

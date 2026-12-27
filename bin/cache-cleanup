@@ -1,0 +1,158 @@
+#!/usr/bin/env bash
+# cache-cleanup - trim developer caches that grew past a limit.
+# Prints what it would do. Nothing is deleted without --delete.
+set -uo pipefail
+
+usage() {
+    cat <<'EOF'
+usage: cache-cleanup [--delete] [--orphans] [--docker-build-cache]
+
+Without --delete this is a dry run: it lists the actions and changes nothing.
+
+  --delete              carry out the actions
+  --orphans             also remove caches of tools not found in PATH (go, pre-commit, trivy)
+                        and yay build directories of packages that are not installed
+  --docker-build-cache  also prune build cache older than 7 days ON THE ACTIVE DOCKER CONTEXT,
+                        which in this setup is the desktop, not this machine
+  -h, --help            show this help
+
+Limits in GiB (environment variables, whole numbers):
+  LIMIT_UV=3  LIMIT_NPM=1  LIMIT_PIP=1  LIMIT_THUMBS=1  LIMIT_BROWSER=1 (per browser)
+EOF
+}
+
+delete=0 orphans=0 docker_cache=0
+for arg in "$@"; do
+    case $arg in
+        --delete) delete=1 ;;
+        --orphans) orphans=1 ;;
+        --docker-build-cache) docker_cache=1 ;;
+        -h | --help) usage; exit 0 ;;
+        *) echo "cache-cleanup: unknown option '$arg'" >&2; usage >&2; exit 64 ;;
+    esac
+done
+
+if [ -z "${HOME:-}" ] || [ "$HOME" = / ] || [ ! -d "$HOME" ]; then
+    echo "cache-cleanup: HOME is not a usable directory" >&2
+    exit 78
+fi
+
+LIMIT_UV=${LIMIT_UV:-3}
+LIMIT_NPM=${LIMIT_NPM:-1}
+LIMIT_PIP=${LIMIT_PIP:-1}
+LIMIT_THUMBS=${LIMIT_THUMBS:-1}
+LIMIT_BROWSER=${LIMIT_BROWSER:-1}
+for limit in "$LIMIT_UV" "$LIMIT_NPM" "$LIMIT_PIP" "$LIMIT_THUMBS" "$LIMIT_BROWSER"; do
+    case $limit in
+        *[!0-9]* | "") echo "cache-cleanup: limits must be whole numbers, got '$limit'" >&2; exit 64 ;;
+    esac
+done
+
+# systemd user units start with a short PATH.
+PATH="$HOME/.local/bin:$PATH"
+cache=${XDG_CACHE_HOME:-$HOME/.cache}
+failed=0
+
+log() { echo "[cache-cleanup] $*"; }
+has() { command -v "$1" >/dev/null 2>&1; }
+
+# run <description> <command...>: the only place that changes anything.
+run() {
+    local what=$1
+    shift
+    if [ "$delete" -eq 0 ]; then
+        log "would: $what"
+        return 0
+    fi
+    log "$what"
+    if ! "$@" >/dev/null; then
+        log "FAILED: $what"
+        failed=1
+    fi
+}
+
+# over <dir> <GiB>: true if dir is a real directory (not a symlink) above the limit.
+over() {
+    local kib
+    [ -d "$1" ] && [ ! -L "$1" ] || return 1
+    kib=$(du -sk -- "$1" 2>/dev/null | cut -f1)
+    [ "${kib:-0}" -gt $(($2 * 1024 * 1024)) ]
+}
+
+# Package managers clean their own caches.
+if has uv; then
+    run "uv cache prune" uv cache prune -q
+    over "$(uv cache dir 2>/dev/null)" "$LIMIT_UV" && run "uv cache > ${LIMIT_UV} GiB: clean it" uv cache clean -q
+fi
+if has npm; then
+    over "$(npm config get cache 2>/dev/null)/_cacache" "$LIMIT_NPM" &&
+        run "npm cache > ${LIMIT_NPM} GiB: clean it" npm cache clean --force --loglevel=error
+fi
+if has pnpm; then
+    run "pnpm store prune" pnpm store prune
+fi
+if has pip; then
+    over "$(pip cache dir 2>/dev/null)" "$LIMIT_PIP" && run "pip cache > ${LIMIT_PIP} GiB: purge it" pip cache purge -q
+fi
+
+# yay: unpacked sources and build output. Built packages are kept.
+if [ -d "$cache/yay" ] && [ ! -L "$cache/yay" ]; then
+    installed=""
+    if [ "$orphans" -eq 1 ] && has pacman; then
+        installed=$(pacman -Qq 2>/dev/null) || installed=""
+    fi
+    for dir in "$cache"/yay/*/; do
+        dir=${dir%/}
+        [ -d "$dir" ] && [ ! -L "$dir" ] || continue
+        # An empty list means pacman failed, not that nothing is installed.
+        if [ -n "$installed" ]; then
+            # One build directory can produce several packages under other names.
+            names=$(basename -- "$dir")
+            [ -f "$dir/.SRCINFO" ] && names+=$'\n'$(sed -n 's/^pkgname = //p' "$dir/.SRCINFO")
+            if ! grep -qxF -f <(printf '%s\n' "$names") <<<"$installed"; then
+                run "remove $dir (package not installed)" rm -rf -- "$dir"
+                continue
+            fi
+        fi
+        for sub in src pkg; do
+            [ -d "$dir/$sub" ] && [ ! -L "$dir/$sub" ] && run "remove $dir/$sub" rm -rf -- "$dir/$sub"
+        done
+    done
+fi
+
+# Go marks its module cache read-only, so make it writable first.
+# shellcheck disable=SC2329 # called through run
+remove_readonly_tree() { chmod -R u+w -- "$1" && rm -rf -- "$1"; }
+
+if [ "$orphans" -eq 1 ]; then
+    if ! has go; then
+        [ -d "$HOME/go/pkg/mod" ] && run "remove $HOME/go/pkg/mod (go not in PATH)" remove_readonly_tree "$HOME/go/pkg/mod"
+        [ -d "$cache/go-build" ] && run "remove $cache/go-build (go not in PATH)" rm -rf -- "$cache/go-build"
+    fi
+    for tool in pre-commit trivy; do
+        has "$tool" || { [ -d "$cache/$tool" ] && run "remove $cache/$tool ($tool not in PATH)" rm -rf -- "$cache/$tool"; }
+    done
+fi
+
+over "$cache/thumbnails" "$LIMIT_THUMBS" &&
+    run "thumbnails > ${LIMIT_THUMBS} GiB: remove them" rm -rf -- "$cache/thumbnails"
+
+# Browser disk caches, only while that browser is closed.
+for pair in vivaldi:vivaldi-bin google-chrome:chrome BraveSoftware:brave; do
+    dir="$cache/${pair%%:*}" process=${pair##*:}
+    over "$dir" "$LIMIT_BROWSER" || continue
+    if ! has pgrep || pgrep -u "$(id -u)" -x "$process" >/dev/null; then
+        log "skip: $dir is over the limit but $process may be running"
+        continue
+    fi
+    run "$dir > ${LIMIT_BROWSER} GiB: remove it" rm -rf -- "$dir"
+done
+
+if [ "$docker_cache" -eq 1 ] && has docker; then
+    context=$(docker context show 2>/dev/null)
+    run "prune build cache older than 7 days on docker context '${context:-unknown}'" \
+        docker builder prune -f --filter until=168h
+fi
+
+[ "$delete" -eq 1 ] || log "dry run: nothing was deleted, use --delete to apply"
+exit "$failed"
