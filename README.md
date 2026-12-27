@@ -29,7 +29,7 @@ setup and are not proven by it.
 Read [pitfalls](docs/pitfalls.md) before moving a project over.
 
 **Security in one sentence:** with a normal Docker installation, the laptop's SSH key is equivalent to root on the desktop.
-See [security](docs/security.md).
+See [security](docs/securing-the-desktop.md).
 
 ## Quick start
 
@@ -68,7 +68,7 @@ without sudo.
    sudo systemctl disable --now docker.service docker.socket
    ```
 
-4. **Desktop: secure it** *(recommended)*. Follow [docs/security.md](docs/security.md) in order: key-only SSH, SSH only
+4. **Desktop: secure it** *(recommended)*. Follow [docs/securing-the-desktop.md](docs/securing-the-desktop.md) in order: key-only SSH, SSH only
    through Tailscale, and container ports on loopback. It includes the steps that keep you from locking yourself out.
 
 To go back to a local daemon, run `docker context use default` and start the local service.
@@ -77,7 +77,7 @@ To go back to a local daemon, run `docker context use default` and start the loc
 
 | Path | Machine | Purpose |
 | --- | --- | --- |
-| [docs/security.md](docs/security.md) | both | Threat model, sshd, ufw, grants, rootless Docker |
+| [docs/securing-the-desktop.md](docs/securing-the-desktop.md) | both | Threat model, sshd, ufw, grants, rootless Docker |
 | [docs/pitfalls.md](docs/pitfalls.md) | both | What behaves differently with a remote daemon |
 | [examples/laptop/](examples/laptop/) | laptop | SSH config, zram, swappiness, cleanup timer |
 | [examples/desktop/](examples/desktop/) | desktop | sshd drop-in, `daemon.json` with loopback ports |

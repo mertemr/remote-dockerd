@@ -36,7 +36,7 @@ ssh -O cancel  -L 8080:127.0.0.1:8080 desktop   # remove it
 you stop that command. Use `-O cancel`, or add `-S none` to give the tunnel its own connection.
 
 Without `127.0.0.1`, the port opens on all of the desktop's addresses and
-[ufw does not block it](security.md#published-container-ports-skip-ufw).
+[ufw does not block it](securing-the-desktop.md#published-container-ports-skip-ufw).
 
 ## The build context is uploaded
 

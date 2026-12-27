@@ -29,7 +29,7 @@ geçer; bu kurulumda denenmiş sayılmaz. Ayrıntılı belgeler İngilizcedir.
 taşımadan önce [sık düşülen hataları](docs/pitfalls.md) okuyun.
 
 **Tek cümlede güvenlik:** Normal bir Docker kurulumunda laptoptaki SSH anahtarı, masaüstünde root yetkisine eşdeğerdir.
-Bkz. [güvenlik](docs/security.md).
+Bkz. [güvenlik](docs/securing-the-desktop.md).
 
 ## Hızlı başlangıç
 
@@ -69,7 +69,7 @@ Masaüstünde Docker, laptopta Docker CLI (kullanıyorsanız Compose ve Buildx e
    sudo systemctl disable --now docker.service docker.socket
    ```
 
-4. **Masaüstü: güvenliğini sağlayın** *(önerilir)*. [docs/security.md](docs/security.md) dosyasını sırayla izleyin: yalnızca
+4. **Masaüstü: güvenliğini sağlayın** *(önerilir)*. [docs/securing-the-desktop.md](docs/securing-the-desktop.md) dosyasını sırayla izleyin: yalnızca
    anahtarla SSH, yalnızca Tailscale üzerinden SSH, container portları loopback'te. Kendinizi dışarıda bırakmamanız için
    gereken adımlar da oradadır.
 
@@ -79,7 +79,7 @@ Yerel daemon'a dönmek için `docker context use default` çalıştırıp yerel 
 
 | Yol | Makine | Amaç |
 | --- | --- | --- |
-| [docs/security.md](docs/security.md) | ikisi | Tehdit modeli, sshd, ufw, grants, rootless Docker |
+| [docs/securing-the-desktop.md](docs/securing-the-desktop.md) | ikisi | Tehdit modeli, sshd, ufw, grants, rootless Docker |
 | [docs/pitfalls.md](docs/pitfalls.md) | ikisi | Uzak daemon ile farklı davranan şeyler |
 | [examples/laptop/](examples/laptop/) | laptop | SSH ayarı, zram, swappiness, temizlik zamanlayıcısı |
 | [examples/desktop/](examples/desktop/) | masaüstü | sshd ek dosyası, portları loopback'te açan `daemon.json` |
