@@ -105,6 +105,7 @@ Use these as guidance, not as hard limits:
 | Client has containers or volumes | They do **not** move over. Ask what to keep before turning off the local daemon |
 | Projects use bind mounts | They refer to the remote's files. See [pitfalls](docs/pitfalls.md) |
 | `docker_tcp_ports` is not `none` | **Serious.** The Docker API may be open to the network. Fix this first |
+| `other_open_tcp_ports` is not `none` | These programs listen beyond loopback; a firewall may still block them. Ask the user about ports they do not recognise, and offer `sudo ss -ltnp` to find the owner. Databases such as Redis (6379), PostgreSQL (5432) or MongoDB (27017) deserve attention first |
 | `password_login: yes` and SSH on all interfaces | Key-only login is recommended. On a machine with a public address it is urgent |
 | User is in the `docker` group | The client's SSH key equals root on the remote. See [why](docs/securing-the-remote.md#the-docker-group-is-root) |
 | Neither ufw nor firewalld is installed or active | No managed firewall found. Offer one, but do not require it for the basic setup. In the cloud, ask what the security group allows; you cannot see it from inside |

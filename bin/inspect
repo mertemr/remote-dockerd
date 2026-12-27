@@ -143,6 +143,11 @@ if has ss; then
     say ssh_port_22 "$(printf '%s\n' "$ports" | grep -E ':22$' | sed -E 's/^(0\.0\.0\.0|\*|\[::\]):22$/all interfaces/; s/^(127\..*|\[::1\]):22$/loopback/; t
         s/.*/one address/' | sort -u | line)"
     say docker_tcp_ports "$(printf '%s\n' "$ports" | grep -E ':(2375|2376)$' | sed 's/.*://' | sort -u | line)"
+    # Listening beyond loopback. A firewall may still block them; owners need root, so only numbers are shown.
+    say other_open_tcp_ports "$(printf '%s\n' "$ports" | grep -vE '^(127\.|\[::1\]|\[::ffff:127\.)' | sed 's/.*://' |
+        grep -vxE '22|2375|2376' | sort -nu | line)"
+else
+    say other_open_tcp_ports "unknown (no ss)"
 fi
 
 section firewall
