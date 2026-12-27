@@ -1,4 +1,6 @@
-# thin-laptop-docker
+# remote-dockerd
+
+![A laptop running docker ps, connected by one SSH connection to a desktop full of containers](assets/banner.png)
 
 [Türkçe](README.tr.md)
 
@@ -30,6 +32,12 @@ Read [pitfalls](docs/pitfalls.md) before moving a project over.
 See [security](docs/security.md).
 
 ## Quick start
+
+Get the files on both machines:
+
+```bash
+git clone https://github.com/mertemr/remote-dockerd.git
+```
 
 You need Docker on the desktop, the Docker CLI on the laptop (with the Compose and Buildx plugins if you use them),
 and [Tailscale](https://tailscale.com/kb/1017/install) on both. The desktop user must be able to run `docker ps`

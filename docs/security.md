@@ -47,7 +47,7 @@ a passphrase, and keep `ForwardAgent no`.
 ## Key-only SSH without locking yourself out
 
 *Recommended.* The drop-in is
-[examples/desktop/10-thin-laptop.conf](../examples/desktop/10-thin-laptop.conf).
+[examples/desktop/10-remote-dockerd.conf](../examples/desktop/10-remote-dockerd.conf).
 
 **A trap with this setup:** the laptop reuses an open SSH connection (`ControlMaster`). While it is open,
 `ssh desktop` succeeds even if every new login would fail. Test with `ssh -S none desktop`, which
@@ -71,7 +71,7 @@ ignores the shared connection.
 3. **Desktop:** install the drop-in and check the syntax. Do not continue if `sshd -t` prints an error.
 
    ```bash
-   sudo install -m 644 10-thin-laptop.conf /etc/ssh/sshd_config.d/10-thin-laptop.conf
+   sudo install -m 644 10-remote-dockerd.conf /etc/ssh/sshd_config.d/10-remote-dockerd.conf
    sudo sshd -t
    ```
 
@@ -101,7 +101,7 @@ ignores the shared connection.
    If the new login fails, use the session from step 2:
 
    ```bash
-   sudo rm /etc/ssh/sshd_config.d/10-thin-laptop.conf && sudo sshd -t && sudo systemctl reload sshd
+   sudo rm /etc/ssh/sshd_config.d/10-remote-dockerd.conf && sudo sshd -t && sudo systemctl reload sshd
    ```
 
 ## Limit SSH to Tailscale

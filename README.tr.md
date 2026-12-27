@@ -1,4 +1,6 @@
-# thin-laptop-docker
+# remote-dockerd
+
+![docker ps çalıştıran bir laptop, tek bir SSH bağlantısıyla container dolu bir masaüstüne bağlı](assets/banner.png)
 
 [English](README.md)
 
@@ -30,6 +32,12 @@ taşımadan önce [sık düşülen hataları](docs/pitfalls.md) okuyun.
 Bkz. [güvenlik](docs/security.md).
 
 ## Hızlı başlangıç
+
+Dosyaları iki makineye de alın:
+
+```bash
+git clone https://github.com/mertemr/remote-dockerd.git
+```
 
 Masaüstünde Docker, laptopta Docker CLI (kullanıyorsanız Compose ve Buildx eklentileriyle), ikisinde de
 [Tailscale](https://tailscale.com/kb/1017/install) gerekir. Masaüstündeki kullanıcı `docker ps` komutunu sudo olmadan
