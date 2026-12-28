@@ -55,7 +55,7 @@ The parts are independent. The first option in each row is what the original set
 | --- | --- | --- |
 | Remote | desktop, home server, VPS, cloud instance, with or without a GPU | [cloud](docs/cloud.md), [GPU](docs/engines.md#gpu) |
 | Container engine | rootful Docker, rootless Docker, rootless Podman | [engines](docs/engines.md) |
-| Route to the remote | Tailscale, Headscale, WireGuard, ZeroTier, Cloudflare Tunnel, AWS Session Manager, jump host, LAN only | [access](docs/access.md) |
+| Route to the remote | Tailscale, Headscale, WireGuard, ZeroTier, Cloudflare Tunnel, AWS Session Manager, jump host, LAN only, or anything else that reaches its SSH port | [access](docs/access.md) |
 | Firewall on the remote | ufw, firewalld, plain nftables, plus the cloud provider's firewall | [firewalls](docs/firewalls.md) |
 
 Safest combination: a rootless engine under its own account, key-only SSH, and a firewall that accepts SSH only from the
@@ -110,6 +110,7 @@ To go back to a local daemon, run `docker context use default` and start the loc
 | [docs/securing-the-remote.md](docs/securing-the-remote.md) | both | Threat model, key-only sshd, restricted keys |
 | [docs/engines.md](docs/engines.md) | both | Rootful Docker, rootless Docker, rootless Podman |
 | [docs/access.md](docs/access.md) | both | Tailscale and its alternatives |
+| [docs/mcp.md](docs/mcp.md) | both | Running MCP servers on the remote, with examples |
 | [docs/cloud.md](docs/cloud.md) | remote | VPS and cloud instances: network, cost, disks, credentials |
 | [docs/firewalls.md](docs/firewalls.md) | remote | ufw, firewalld, nftables, published ports |
 | [docs/pitfalls.md](docs/pitfalls.md) | both | What behaves differently with a remote daemon |
@@ -125,12 +126,21 @@ To go back to a local daemon, run `docker context use default` and start the loc
 
 ### MCP servers on the remote
 
-MCP servers that use stdio work over SSH, which saves the client's memory and keeps tokens off its disk. Install
+Your agent can stay on a weak client while its MCP servers run on the remote. MCP servers that use stdio work over SSH, which
+saves the client's memory and keeps tokens off its disk. Install
 [bin/mcp-with-env](bin/mcp-with-env) in a directory on the remote's `PATH`, then on the client:
 
 ```bash
 claude mcp add --scope user NAME -- ssh -T -o BatchMode=yes remote 'mcp-with-env NAME -- COMMAND'
 ```
+
+For example, this runs a browser on the remote and lets the agent on the client control it:
+
+```bash
+claude mcp add --scope user playwright -- ssh -T -o BatchMode=yes remote 'mcp-with-env playwright -- npx -y @playwright/mcp@latest --headless'
+```
+
+See [MCP servers on the remote](docs/mcp.md) for what to move, other clients and what behaves differently.
 
 Secrets go in `~/.config/mcp-with-env/NAME.env` on the remote, with mode 600. To use the skill, copy
 `skills/create-remote-mcp` to `~/.claude/skills/`.
