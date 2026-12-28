@@ -1,7 +1,10 @@
 # Reaching the remote
 
 Everything here gives the client one thing: a route to the remote's SSH port. Docker, Podman and the MCP servers do not
-care which route it is. Only `HostName` in `~/.ssh/config` changes.
+care which route it is. Usually only `HostName` in `~/.ssh/config` changes.
+
+**Any method that reaches the remote's SSH port is enough**, including a VPN or mesh network that is not listed here. The table
+shows common choices, not requirements. See [another method](#another-method).
 
 | Method | Needs | Works behind CGNAT | Who can see or stop it | Choose it when |
 | --- | --- | --- | --- | --- |
@@ -147,6 +150,21 @@ To use the LAN when you are there and another route elsewhere, copy the first bl
 [examples/client/ssh_config.access](../examples/client/ssh_config.access). It tests the LAN address for up to one second and falls back.
 Your firewall must then allow SSH from both. After changing networks, run `ssh -O exit remote`, because an open shared
 connection keeps its old route.
+
+## Another method
+
+1. Connect both machines with the tool you use.
+2. Set `HostName` to the address or name it gives the remote. If it uses a proxy command instead, set `ProxyCommand`.
+3. Check it from the client:
+
+   ```bash
+   ssh remote true && echo ok
+   ```
+
+4. Limit SSH to that tool's interface or subnet: see [firewalls](firewalls.md).
+
+If step 3 prints `ok`, the rest of this repository works the same way. Also check who runs the service, whether logins or
+device keys expire, and which other devices can reach the remote.
 
 ## What was tested
 
